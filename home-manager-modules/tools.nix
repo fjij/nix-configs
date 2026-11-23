@@ -49,6 +49,7 @@ in
       kubectl
       kubernetes-helm
       watch
+      jwt-cli
     ];
 
     programs.direnv = {
