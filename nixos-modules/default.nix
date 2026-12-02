@@ -8,6 +8,7 @@
     ./frps.nix
     ./mediawiki.nix
     ./minecraft.nix
+    ./nas.nix
     ./nvidia.nix
     ./ollama.nix
     ./openssh.nix

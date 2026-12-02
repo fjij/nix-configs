@@ -1,0 +1,168 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.fjij.nas;
+  poolRoot = "/${cfg.pool}";
+  garageRoot = "${poolRoot}/garage";
+  ntfyTopicPath = config.sops.secrets.nas-ntfy-topic.path;
+
+  # Send a push notification via ntfy: nas-notify <title> <message>
+  notify = pkgs.writeShellApplication {
+    name = "nas-notify";
+    runtimeInputs = [ pkgs.curl ];
+    text = ''
+      TITLE="$1"
+      MESSAGE="$2"
+      curl --silent --show-error --max-time 30 \
+        -H "Title: $TITLE" \
+        -H "Tags: floppy_disk" \
+        -d "$MESSAGE" \
+        "${cfg.ntfyUrl}/$(cat '${ntfyTopicPath}')"
+    '';
+  };
+
+  # smartd's `-M exec` hook: it passes the details in SMARTD_* variables
+  smartdNotify = pkgs.writeShellScript "smartd-ntfy" ''
+    ${lib.getExe notify} \
+      "$(hostname): SMART $SMARTD_FAILTYPE on $SMARTD_DEVICESTRING" \
+      "$SMARTD_FULLMESSAGE"
+  '';
+in
+{
+  # A NAS: one ZFS pool for data, kept off the boot disk so the OS can be
+  # reinstalled without touching it. Disko must NOT declare the pool's disks.
+  options.fjij.nas = {
+    enable = lib.mkEnableOption "NAS (ZFS pool, snapshots, alerts, Garage S3)";
+
+    pool = lib.mkOption {
+      type = lib.types.str;
+      default = "tank";
+      description = "The ZFS data pool. Created by hand once (see INSTALL_NIXOS.md), imported at boot.";
+    };
+
+    ntfyUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "https://ntfy.sh";
+      description = "ntfy server for alerts. The topic comes from the `nas-ntfy-topic` sops secret.";
+    };
+
+    garage.enable = lib.mkEnableOption "Garage S3 server, storing its data on the pool";
+  };
+
+  config = lib.mkIf cfg.enable (
+    lib.mkMerge [
+      {
+        fjij.sops.enable = true;
+        sops.secrets.nas-ntfy-topic = { };
+
+        environment.systemPackages = [
+          notify
+          pkgs.smartmontools
+        ];
+
+        # ZFS. networking.hostId must be set per host.
+        boot.supportedFilesystems.zfs = true;
+        boot.zfs.forceImportRoot = false;
+        boot.zfs.extraPools = [ cfg.pool ];
+
+        services.zfs.autoScrub = {
+          enable = true;
+          interval = "monthly";
+        };
+        services.zfs.trim.enable = true;
+
+        # ZED: pool problems, resilver and scrub results, via ntfy.
+        # zed.rc is sourced as shell, so the topic is read from the secret at
+        # notify time instead of being written into the nix store.
+        services.zfs.zed.settings = {
+          ZED_NTFY_URL = cfg.ntfyUrl;
+          ZED_NTFY_TOPIC = "$(cat ${ntfyTopicPath})";
+          # Also notify on successful scrubs, so silence means something is wrong
+          ZED_NOTIFY_VERBOSE = true;
+          ZED_NOTIFY_INTERVAL_SECS = 3600;
+        };
+
+        # SMART: short self-test daily at 02:00, long self-test on the 1st of
+        # the month at 03:00. Problems go to ntfy.
+        services.smartd = {
+          enable = true;
+          autodetect = true;
+          defaults.autodetected = "-a -o on -s (S/../.././02|L/../01/./03) -m <nomailer> -M exec ${smartdNotify}";
+        };
+
+        # Snapshots of the whole pool: protects against deletes and overwrites,
+        # including a compromised client wiping its backups.
+        services.sanoid = {
+          enable = true;
+          templates.default = {
+            hourly = 24;
+            daily = 30;
+            monthly = 6;
+            autosnap = true;
+            autoprune = true;
+          };
+          datasets.${cfg.pool} = {
+            useTemplate = [ "default" ];
+            recursive = true;
+          };
+        };
+      }
+
+      (lib.mkIf cfg.garage.enable {
+        # GARAGE_RPC_SECRET and GARAGE_ADMIN_TOKEN, in env file format
+        sops.secrets.garage-env = { };
+
+        # A fixed uid, so file ownership on the pool survives a reinstall
+        users.users.garage = {
+          isSystemUser = true;
+          uid = 3900;
+          group = "garage";
+        };
+        users.groups.garage.gid = 3900;
+
+        services.garage = {
+          enable = true;
+          package = pkgs.garage_2;
+          environmentFile = config.sops.secrets.garage-env.path;
+          settings = {
+            metadata_dir = "${garageRoot}/meta";
+            data_dir = "${garageRoot}/data";
+            # SQLite is slower than LMDB but recovers better from unclean shutdowns
+            db_engine = "sqlite";
+            replication_factor = 1;
+            rpc_bind_addr = "[::]:3901";
+            rpc_public_addr = "127.0.0.1:3901";
+            s3_api = {
+              s3_region = "garage";
+              api_bind_addr = "[::]:3900";
+            };
+            admin.api_bind_addr = "127.0.0.1:3903";
+          };
+        };
+
+        systemd.services.garage = {
+          after = [ "zfs-mount.service" ];
+          requires = [ "zfs-mount.service" ];
+          # Fail rather than silently writing to the boot disk if the pool
+          # didn't import. garageRoot must be its own dataset.
+          unitConfig.AssertPathIsMountPoint = garageRoot;
+          serviceConfig = {
+            DynamicUser = false;
+            User = "garage";
+            Group = "garage";
+            ExecStartPre = [
+              "+${pkgs.coreutils}/bin/install -d -o garage -g garage -m 0750 ${garageRoot}/meta ${garageRoot}/data"
+            ];
+          };
+        };
+
+        # S3 API, for Longhorn backups from the cluster
+        networking.firewall.allowedTCPPorts = [ 3900 ];
+      })
+    ]
+  );
+}

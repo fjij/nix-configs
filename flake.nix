@@ -127,6 +127,12 @@
           modules = [ ./nixos-configs/gateway.nix ];
         };
 
+        "nas" = nixpkgs.lib.nixosSystem {
+          inherit specialArgs;
+          system = "x86_64-linux";
+          modules = [ ./nixos-configs/nas.nix ];
+        };
+
         "beelink" = nixpkgs.lib.nixosSystem {
           inherit specialArgs;
           system = "aarch64-linux";
