@@ -9,13 +9,22 @@ let
   nameFilter =
     name:
     let
-      frp = outputs.nixosConfigurations."${name}".config.services.frp;
+      frp = outputs.nixosConfigurations."${name}".config.services.frp.instances."" or null;
     in
-    (frp.enable == true && frp.role == "client" && frp.settings.serverAddr == cfg.serverAddr);
+    (
+      frp != null
+      && frp.enable
+      && frp.role == "client"
+      && (frp.settings.serverAddr or null) == cfg.serverAddr
+    );
   systemNames = builtins.filter nameFilter (builtins.attrNames outputs.nixosConfigurations);
   systems = builtins.map (name: outputs.nixosConfigurations."${name}") systemNames;
-  tcpRules = system: builtins.filter (p: p.type == "tcp") system.config.services.frp.settings.proxies;
-  udpRules = system: builtins.filter (p: p.type == "udp") system.config.services.frp.settings.proxies;
+  tcpRules =
+    system:
+    builtins.filter (p: p.type == "tcp") system.config.services.frp.instances."".settings.proxies;
+  udpRules =
+    system:
+    builtins.filter (p: p.type == "udp") system.config.services.frp.instances."".settings.proxies;
   allTcpRules = builtins.concatLists (builtins.map tcpRules systems);
   allUdpRules = builtins.concatLists (builtins.map udpRules systems);
   allTcpPorts = builtins.map (p: p.remotePort) allTcpRules;
@@ -37,7 +46,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    services.frp = {
+    # The unnamed instance keeps the systemd service name `frp`
+    services.frp.instances."" = {
       enable = true;
       role = "server";
       settings.bindPort = 7000;

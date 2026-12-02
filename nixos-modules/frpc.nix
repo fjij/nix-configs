@@ -10,7 +10,8 @@ in
   options.fjij.frpc.enable = lib.mkEnableOption "FRP Client";
 
   config = lib.mkIf cfg.enable {
-    services.frp = {
+    # The unnamed instance keeps the systemd service name `frp`
+    services.frp.instances."" = {
       enable = true;
       role = "client";
       settings.serverAddr = "gateway";

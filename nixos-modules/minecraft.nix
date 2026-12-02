@@ -75,7 +75,7 @@ in
 
     fjij.frpc.enable = lib.mkIf cfg.frpcProxy true;
 
-    services.frp.settings.proxies = lib.mkIf cfg.frpcProxy [
+    services.frp.instances."".settings.proxies = lib.mkIf cfg.frpcProxy [
       {
         name = "minecraft";
         type = "tcp";
