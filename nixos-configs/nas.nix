@@ -30,10 +30,12 @@
   # Boot disk only. The data disks are deliberately NOT here: a reinstall runs
   # disko, and anything declared here gets wiped.
   disko.devices.disk.boot = {
-    # TODO: set from `ls -l /dev/disk/by-id` in the installer before
-    # installing. Use the by-id path, never /dev/sdX: bay order isn't stable
-    # and the wrong disk gets wiped.
-    device = "/dev/disk/by-id/CHANGEME";
+    # The 240GB WD Green SSD. Use the by-id path, never /dev/sdX: bay order
+    # isn't stable and the wrong disk gets wiped.
+    # `tank` is a mirror of the two 1TB drives, which are not managed here:
+    #   ata-ST1000DM010-2EP102_Z9AREWCA (Seagate HDD)
+    #   ata-WDC_WDS100T2B0A_185104421571 (WD Blue SSD)
+    device = "/dev/disk/by-id/ata-WDC_WDS240G2G0A-00JH30_181141801896";
     type = "disk";
     content = {
       type = "gpt";

@@ -105,7 +105,8 @@ is how you'd go back to TOS.
    sudo systemctl restart garage
    ```
 
-   For a mirror, use `tank mirror <disk1> <disk2>`. A single disk can later
+   For a mirror, use `tank mirror <disk1> <disk2>`. Disks that still hold old
+   partitions need `-f`; check with `lsblk -f` that they are the right ones. A single disk can later
    become a mirror with `zpool attach tank <existing> <new>`. To move to bigger
    disks, create a new pool and `zfs send -R | zfs recv` into it.
 
