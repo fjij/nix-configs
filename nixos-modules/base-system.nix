@@ -20,19 +20,13 @@ in
     hostPlatform = lib.mkOption {
       type = lib.types.str;
       default = "x86_64-linux";
-      description = "The system platform. Only applies to non-container systems.";
+      description = "The system platform.";
     };
 
     useBootLoader = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Whether to use systemd bootloader. Only applies to non-container systems.";
-    };
-
-    containerMode = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Whether to run in container mode. This will disable the bootloader and enable container-specific settings.";
+      description = "Whether to use systemd bootloader.";
     };
   };
 
@@ -72,35 +66,29 @@ in
     # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
     system.stateVersion = lib.mkDefault "24.05"; # Did you read the comment?
 
-    # Non-container specific configuration
-    nixpkgs.hostPlatform = lib.mkIf (!cfg.containerMode) cfg.hostPlatform;
+    nixpkgs.hostPlatform = cfg.hostPlatform;
     # Bootloader
-    boot.loader = lib.mkIf (cfg.useBootLoader && !cfg.containerMode) {
+    boot.loader = lib.mkIf cfg.useBootLoader {
       systemd-boot.enable = true;
       efi.canTouchEfiVariables = true;
     };
 
     # Enable networking
-    networking.networkmanager.enable = lib.mkIf (!cfg.containerMode) true;
+    networking.networkmanager.enable = true;
     # networking.wireless.enable is not forced off here: on nixos-26.05 the
     # NetworkManager module sets it itself, and the two definitions conflict.
 
-    nix.settings.auto-optimise-store = lib.mkIf (!cfg.containerMode) true;
+    nix.settings.auto-optimise-store = true;
 
-    nix.gc = lib.mkIf (!cfg.containerMode) {
+    nix.gc = {
       automatic = true;
       dates = "weekly";
       options = "--delete-older-than 1w";
     };
 
-    nix.settings.experimental-features = lib.mkIf (!cfg.containerMode) [
+    nix.settings.experimental-features = [
       "nix-command"
       "flakes"
     ];
-    # Container specific configuration
-    # Specifically used in private networking
-    networking.nameservers = lib.mkIf cfg.containerMode [ "8.8.8.8" ]; # Cloudflare DNS
-    networking.defaultGateway = lib.mkIf cfg.containerMode "192.168.100.10";
-    networking.useHostResolvConf = lib.mkIf cfg.containerMode false;
   };
 }

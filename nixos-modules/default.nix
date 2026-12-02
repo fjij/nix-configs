@@ -3,7 +3,6 @@
     ./admin-user.nix
     ./base-system.nix
     ./caddy.nix
-    ./containers.nix
     ./frpc.nix
     ./frps.nix
     ./mediawiki.nix
@@ -17,7 +16,6 @@
     ./security-patches.nix
     ./sops.nix
     ./tailscale.nix
-    ./wifi.nix
     ./willh-user.nix
   ];
 }
