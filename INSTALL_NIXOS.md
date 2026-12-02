@@ -70,8 +70,9 @@ is how you'd go back to TOS.
    ```
 
    ```yaml
-   # Random and unguessable: on ntfy.sh the topic name is the only access control
-   nas-ntfy-topic: <random string>
+   # An ntfy topic reserved for your account, and an access token for it
+   nas-ntfy-topic: <topic>
+   nas-ntfy-token: tk_...
    garage-env: |
      GARAGE_RPC_SECRET=<openssl rand -hex 32>
      GARAGE_ADMIN_TOKEN=<openssl rand -base64 32>

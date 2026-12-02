@@ -9,6 +9,7 @@ let
   poolRoot = "/${cfg.pool}";
   garageRoot = "${poolRoot}/garage";
   ntfyTopicPath = config.sops.secrets.nas-ntfy-topic.path;
+  ntfyTokenPath = config.sops.secrets.nas-ntfy-token.path;
 
   # Send a push notification via ntfy: nas-notify <title> <message>
   notify = pkgs.writeShellApplication {
@@ -17,7 +18,8 @@ let
     text = ''
       TITLE="$1"
       MESSAGE="$2"
-      curl --silent --show-error --max-time 30 \
+      curl --silent --show-error --fail --max-time 30 \
+        -H "Authorization: Bearer $(cat '${ntfyTokenPath}')" \
         -H "Title: $TITLE" \
         -H "Tags: floppy_disk" \
         -d "$MESSAGE" \
@@ -47,7 +49,7 @@ in
     ntfyUrl = lib.mkOption {
       type = lib.types.str;
       default = "https://ntfy.sh";
-      description = "ntfy server for alerts. The topic comes from the `nas-ntfy-topic` sops secret.";
+      description = "ntfy server for alerts. The topic and access token come from the `nas-ntfy-topic` and `nas-ntfy-token` sops secrets.";
     };
 
     garage.enable = lib.mkEnableOption "Garage S3 server, storing its data on the pool";
@@ -58,6 +60,7 @@ in
       {
         fjij.sops.enable = true;
         sops.secrets.nas-ntfy-topic = { };
+        sops.secrets.nas-ntfy-token = { };
 
         environment.systemPackages = [
           notify
@@ -76,11 +79,12 @@ in
         services.zfs.trim.enable = true;
 
         # ZED: pool problems, resilver and scrub results, via ntfy.
-        # zed.rc is sourced as shell, so the topic is read from the secret at
-        # notify time instead of being written into the nix store.
+        # zed.rc is sourced as shell, so the topic and token are read from the
+        # secrets at notify time instead of being written into the nix store.
         services.zfs.zed.settings = {
           ZED_NTFY_URL = cfg.ntfyUrl;
           ZED_NTFY_TOPIC = "$(cat ${ntfyTopicPath})";
+          ZED_NTFY_ACCESS_TOKEN = "$(cat ${ntfyTokenPath})";
           # Also notify on successful scrubs, so silence means something is wrong
           ZED_NOTIFY_VERBOSE = true;
           ZED_NOTIFY_INTERVAL_SECS = 3600;
