@@ -132,18 +132,6 @@
           system = "x86_64-linux";
           modules = [ ./nixos-configs/nas.nix ];
         };
-
-        "beelink" = nixpkgs.lib.nixosSystem {
-          inherit specialArgs;
-          system = "aarch64-linux";
-          modules = [ ./nixos-configs/beelink.nix ];
-        };
-
-        "ceelink" = nixpkgs.lib.nixosSystem {
-          inherit specialArgs;
-          system = "aarch64-linux";
-          modules = [ ./nixos-configs/ceelink.nix ];
-        };
       };
 
       darwinConfigurations = {
