@@ -2,13 +2,22 @@
 
 1. Build the installer ISO
 
+Run the **Images** workflow on GitHub with `image: installer`, and download the
+ISO from the run's artifacts:
+
+```sh
+gh workflow run images.yml -f image=installer
+gh run watch    # then: gh run download <run id>
+```
+
+Alternatively, build locally through emoji as a remote builder (needs `sudo`
+to use remote builders, and the admin key from `saveAdminKeys`):
+
 ```sh
 sudo nix run .#buildInstaller
 ```
 
-`sudo` is required in order to utilize remote builders.
-
-After running the command, you will find the ISO in the `result/iso` directory.
+This puts the ISO in the `result/iso` directory.
 
 2. Create a bootable USB drive
 

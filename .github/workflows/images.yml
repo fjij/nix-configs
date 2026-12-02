@@ -1,0 +1,45 @@
+# Builds a NixOS image on GitHub's x86_64 runners and uploads it as a workflow
+# artifact, so no machine on the tailnet has to act as a remote builder.
+# Run from the Actions tab, or: gh workflow run images.yml -f image=installer
+name: Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Image to build
+        type: choice
+        options:
+          - installer
+          - digital-ocean-image
+        default: installer
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - name: Build
+        run: |
+          case "${{ inputs.image }}" in
+            installer) attr=isoImage; files='iso/*.iso' ;;
+            digital-ocean-image) attr=digitalOceanImage; files='*.qcow2.gz' ;;
+          esac
+          nix build --print-build-logs \
+            ".#nixosConfigurations.${{ inputs.image }}.config.system.build.$attr"
+          # Copy the files out of the store, so the artifact holds plain files
+          mkdir out
+          # shellcheck disable=SC2086 # $files is a glob
+          cp -L result/$files out/
+          cd out && sha256sum -- * | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.image }}-${{ github.sha }}
+          path: out/
+          # Already compressed
+          compression-level: 0
+          retention-days: 7
