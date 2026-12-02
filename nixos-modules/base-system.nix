@@ -82,8 +82,8 @@ in
 
     # Enable networking
     networking.networkmanager.enable = lib.mkIf (!cfg.containerMode) true;
-    # Disables wpa_supplicant, however NetworkManager can still manage wireless connections
-    networking.wireless.enable = lib.mkIf (!cfg.containerMode) false;
+    # networking.wireless.enable is not forced off here: on nixos-26.05 the
+    # NetworkManager module sets it itself, and the two definitions conflict.
 
     nix.settings.auto-optimise-store = lib.mkIf (!cfg.containerMode) true;
 
