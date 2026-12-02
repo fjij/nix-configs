@@ -1,9 +1,9 @@
 # Installation Process for NixOS on a Physical Device
 
-1. Build the Graphical Installer ISO
+1. Build the installer ISO
 
 ```sh
-sudo nix run .#buildGraphicalInstaller
+sudo nix run .#buildInstaller
 ```
 
 `sudo` is required in order to utilize remote builders.
@@ -29,9 +29,10 @@ Plug the USB drive into the target device and boot from it. For my Beelink
 devices, this can be done by pressing the `F7` key during boot to access the
 device. For other devices, this might be another F key.
 
-Use the graphical installer to connect to the network and find the device's IP
-address. Do not use the graphical installer, since we can perform a remote
-install. The graphical installer is only used to set up the network connection.
+The installer has no desktop: plug the device into wired ethernet, and it gets
+an address by DHCP and accepts SSH with the admin key. Find its IP with `ip a`
+on the console (or from the router). The install itself is done remotely, in
+the next step.
 
 4. Perform a remote install
 

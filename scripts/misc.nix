@@ -15,14 +15,14 @@
       '';
     };
 
-  # Build Graphical Installer
-  buildGraphicalInstaller =
+  # Build the installer ISO
+  buildInstaller =
     let
       builders = "ssh://admin@emoji x86_64-linux - 8 8 kvm";
-      configName = "graphical-installer";
+      configName = "installer";
     in
     pkgs.writeShellApplication {
-      name = "buildGraphicalInstaller";
+      name = "buildInstaller";
       text = ''
         nix build \
           --builders '${builders}' \
@@ -45,7 +45,7 @@
   };
 
   # Remote install with nixos-anywhere. We assume the target is running the
-  # graphical installer flake, and is connected to the network.
+  # installer ISO, and is connected to the network.
 
   remoteInstall =
     let
