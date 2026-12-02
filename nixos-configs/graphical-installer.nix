@@ -22,6 +22,10 @@
     openssh.permitRootLogin = true; # Required for remote installation
   };
 
+  # base-system and the installer CD both set a default; a live ISO has no
+  # state to keep, so just use the current release.
+  system.stateVersion = "26.05";
+
   # Use the latest kernel so we have up-to-date wifi drivers
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
