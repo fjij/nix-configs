@@ -148,19 +148,30 @@ in
           };
         };
 
-        systemd.services.garage = {
+        # Garage's sandbox needs its directories to exist before it starts, so
+        # even its own ExecStartPre can't create them. Do it in a separate unit.
+        systemd.services.garage-dirs = {
+          description = "Create Garage's directories on the pool";
           after = [ "zfs-mount.service" ];
           requires = [ "zfs-mount.service" ];
           # Fail rather than silently writing to the boot disk if the pool
           # didn't import. garageRoot must be its own dataset.
           unitConfig.AssertPathIsMountPoint = garageRoot;
           serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${pkgs.coreutils}/bin/install -d -o garage -g garage -m 0750 ${garageRoot}/meta ${garageRoot}/data";
+          };
+        };
+
+        systemd.services.garage = {
+          after = [ "garage-dirs.service" ];
+          requires = [ "garage-dirs.service" ];
+          unitConfig.AssertPathIsMountPoint = garageRoot;
+          serviceConfig = {
             DynamicUser = false;
             User = "garage";
             Group = "garage";
-            ExecStartPre = [
-              "+${pkgs.coreutils}/bin/install -d -o garage -g garage -m 0750 ${garageRoot}/meta ${garageRoot}/data"
-            ];
           };
         };
 
