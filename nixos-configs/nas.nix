@@ -27,6 +27,24 @@
   # won't import at boot.
   networking.hostId = "2fe18389";
 
+  # A fixed LAN address, outside the router's DHCP pool (which ends at .127):
+  # Longhorn in the cluster reaches Garage at 192.168.2.140:3900.
+  # Takes priority over NetworkManager's automatic DHCP profile.
+  networking.networkmanager.ensureProfiles.profiles.lan = {
+    connection = {
+      id = "lan";
+      type = "ethernet";
+      interface-name = "enp1s0";
+      autoconnect-priority = 100;
+    };
+    ipv4 = {
+      method = "manual";
+      address1 = "192.168.2.140/24,192.168.2.1";
+      dns = "192.168.2.1;";
+    };
+    ipv6.method = "auto";
+  };
+
   # Boot disk only. The data disks are deliberately NOT here: a reinstall runs
   # disko, and anything declared here gets wiped.
   disko.devices.disk.boot = {
