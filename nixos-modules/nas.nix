@@ -52,7 +52,27 @@ in
       description = "ntfy server for alerts. The topic and access token come from the `nas-ntfy-topic` and `nas-ntfy-token` sops secrets.";
     };
 
-    garage.enable = lib.mkEnableOption "Garage S3 server, storing its data on the pool";
+    garage = {
+      enable = lib.mkEnableOption "Garage S3 server, storing its data on the pool";
+
+      lanClients = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "192.168.2.193" ];
+        description = "IPv4 addresses allowed to reach the S3 API (port 3900) directly over the LAN.";
+      };
+
+      tailscaleService = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "s3";
+        description = ''
+          Serve the S3 API over HTTPS as this Tailscale Service, e.g. `s3` for
+          https://s3.<tailnet>.ts.net. The service must be defined in the
+          Tailscale admin console, and the policy must let this host serve it.
+        '';
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable (
@@ -175,8 +195,32 @@ in
           };
         };
 
-        # S3 API, for Longhorn backups from the cluster
-        networking.firewall.allowedTCPPorts = [ 3900 ];
+        # S3 API over the LAN, only for the listed clients (the cluster nodes).
+        # Everyone else goes through the Tailscale Service below.
+        networking.firewall.extraCommands = lib.concatMapStrings (ip: ''
+          iptables -A nixos-fw -p tcp --dport 3900 -s ${ip} -j nixos-fw-accept
+        '') cfg.garage.lanClients;
+      })
+
+      (lib.mkIf (cfg.garage.enable && cfg.garage.tailscaleService != null) {
+        # HTTPS for the S3 API on the tailnet, with a Tailscale certificate.
+        # tailscaled keeps this in its state; re-applying it at boot keeps it
+        # in line with this config.
+        systemd.services.garage-tailscale-serve = {
+          description = "Serve Garage's S3 API as Tailscale Service svc:${cfg.garage.tailscaleService}";
+          after = [
+            "tailscaled.service"
+            "tailscaled-autoconnect.service"
+            "garage.service"
+          ];
+          wants = [ "tailscaled-autoconnect.service" ];
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = "${lib.getExe pkgs.tailscale} serve --service=svc:${cfg.garage.tailscaleService} --https=443 --yes http://127.0.0.1:3900";
+          };
+        };
       })
     ]
   );

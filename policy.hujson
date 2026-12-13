@@ -22,6 +22,12 @@
 			"ip":  ["*"],
 		},
 		{
+			// Services hosted on the NAS, e.g. svc:s3 (Garage)
+			"src": ["autogroup:members"],
+			"dst": ["tag:nas-service"],
+			"ip":  ["*"],
+		},
+		{
 			"src": ["tag:worker"],
 			"dst": ["tag:worker"],
 			"ip":  ["*"],
@@ -35,6 +41,7 @@
 	"autoApprovers": {
 		"services": {
 			"tag:k8s-service": ["tag:k8s"],
+			"tag:nas-service": ["tag:worker"],
 		},
 	},
 	"tagOwners": {
@@ -43,6 +50,7 @@
 		"tag:k8s-operator": [],
 		"tag:k8s":          ["tag:k8s-operator"],
 		"tag:k8s-service":  ["tag:k8s-operator"],
+		"tag:nas-service":  ["autogroup:admin"],
 	},
 	"ssh": [
 		{

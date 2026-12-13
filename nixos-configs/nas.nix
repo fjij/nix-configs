@@ -17,7 +17,19 @@
     tailscale.enable = true;
     nas = {
       enable = true;
-      garage.enable = true;
+      garage = {
+        enable = true;
+        # k3s-0, k3s-1, k3s-2: pods' traffic to the LAN leaves from these.
+        # The cluster reaches Garage as s3.garage.svc.cluster.local, a Service
+        # pointing here (github.com/fjij/cluster, apps-manifests/garage).
+        lanClients = [
+          "192.168.2.193"
+          "192.168.2.194"
+          "192.168.2.195"
+        ];
+        # https://s3.neon-atlas.ts.net, for everything on the tailnet
+        tailscaleService = "s3";
+      };
     };
   };
 
